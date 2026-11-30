@@ -5,6 +5,7 @@
 
 from unittest.mock import MagicMock
 
+import ops
 import pytest
 
 from charms.dns_integrator.v0.dns_record import (
@@ -13,6 +14,32 @@ from charms.dns_integrator.v0.dns_record import (
     RecordRequest,
 )
 from dns_record import DNSRecordService
+
+
+@pytest.mark.parametrize(
+    "is_leader",
+    [
+        pytest.param(True, id="leader"),
+        pytest.param(False, id="non_leader"),
+    ],
+)
+def test_dns_record_requires_creates_namespace_secret_only_on_leader(is_leader):
+    """
+    arrange: the namespace secret is missing
+    act: construct DNSRecordRequires on a leader or non-leader unit
+    assert: only the leader creates the application secret
+    """
+    charm = MagicMock()
+    charm.framework.model = charm.model
+    charm.unit.is_leader.return_value = is_leader
+    charm.model.get_secret.side_effect = ops.SecretNotFoundError("missing")
+
+    DNSRecordRequires(charm)
+
+    if is_leader:
+        charm.app.add_secret.assert_called_once()
+    else:
+        charm.app.add_secret.assert_not_called()
 
 
 @pytest.fixture(name="mock_requirer")
