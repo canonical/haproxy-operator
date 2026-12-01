@@ -270,8 +270,7 @@ class CharmState:
         enable_hsts = typing.cast(bool, charm.config.get("enable-hsts"))
         ddos_protection = typing.cast(bool, charm.config.get("ddos-protection"))
         client_ip_hash_salt = cls._get_client_ip_hash_salt(charm)
-        vip_config = typing.cast(str | None, charm.config.get("vip"))
-        vip = typing.cast(IPvAnyInterface | None, vip_config or None)
+        vip = typing.cast(IPvAnyInterface | None, charm.config.get("vip", None))
 
         try:
             return cls(
