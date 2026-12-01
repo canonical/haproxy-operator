@@ -18,5 +18,5 @@ changes:
       pr: https://github.com/canonical/haproxy-operator/pull/704
       related_doc:
       related_issue: https://warthogs.atlassian.net/browse/ISD-6911
-    visibility: internal
+    visibility: public
     highlight: false
