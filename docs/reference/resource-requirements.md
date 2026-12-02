@@ -82,6 +82,7 @@ An HAProxy deployment requires the following network access:
   `haproxy-route`, `haproxy-route-tcp`, or ingress relations.
 - Outbound access to the backend applications that HAProxy proxies.
 - Access to the Juju API for the deployed units.
+- Outbound access to the Ubuntu archive or an internal package mirror for installing HAProxy and its dependencies.
 
 The charm installs `keepalived` on each unit for active/passive high
 availability. Allow VRRP traffic (IP protocol 112) between the HAProxy units.
