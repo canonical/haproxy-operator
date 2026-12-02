@@ -9,16 +9,14 @@ myst:
 # Resource requirements
 
 This page describes the resources and software versions required to deploy the
-HAProxy charm on machines.
+HAProxy charm for IaaS and virtual machines. It is not supported
+on Kubernetes.
 
 HAProxy is an event-driven reverse proxy with a small baseline footprint.
 Actual resource usage grows with the number of concurrent connections, TLS
 handshakes, request rate, enabled integrations, and log volume. Use the values
 in this page as a starting point, then monitor your deployment and adjust the
 Juju constraints as needed.
-
-The charm is a machine charm for IaaS and virtual machines. It is not supported
-on Kubernetes.
 
 ## Machine requirements
 
