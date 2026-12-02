@@ -14,6 +14,11 @@ Each revision is versioned by the date of the revision.
   `keepalived` configuration for active-passive high availability and publishes
   the virtual IP as the endpoint of `haproxy-route-tcp` relations.
 
+## 2026-11-19
+
+- docs: Added a reference page describing the CPU, memory, disk, software, and
+  network requirements for HAProxy deployments.
+
 ## 2026-11-15
 
 - The HAProxy charm now installs `keepalived` directly for active-passive high

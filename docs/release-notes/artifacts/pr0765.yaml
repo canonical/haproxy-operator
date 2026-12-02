@@ -1,0 +1,16 @@
+version_schema: 2
+
+changes:
+  - title: Migrated systemd library to charmlibs
+    author: Thanhphan1147
+    type: minor
+    description: >
+      Replaced the deprecated Charmhub-hosted systemd library with the
+      charmlibs-systemd package. No user-facing behavior changed.
+    urls:
+      pr:
+        - https://github.com/canonical/haproxy-operator/pull/765
+      related_doc:
+      related_issue:
+    visibility: internal
+    highlight: false
