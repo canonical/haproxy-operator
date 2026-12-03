@@ -1,0 +1,19 @@
+version_schema: 2
+
+changes:
+  - title: Enabled HTTP health checks for HTTPS backends
+    author: Thanhphan1147
+    type: minor
+    description: >
+      Enabled `http-check` health checks for `haproxy-route` backends using the
+      `https` protocol. HAProxy now opens the health check connection over TLS
+      and advertises the same ALPN protocols as regular backend traffic,
+      including when a custom health check port is configured.
+    urls:
+      pr:
+        - https://github.com/canonical/haproxy-operator/pull/767
+      related_doc:
+      related_issue:
+        - https://github.com/canonical/haproxy-operator/issues/574
+    visibility: public
+    highlight: false
