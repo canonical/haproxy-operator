@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Each revision is versioned by the date of the revision.
 
+## 2026-12-03
+
+- Enabled HTTP health checks for HTTPS backends by connecting over TLS and
+  negotiating ALPN.
+
 ## 2026-11-15
 
 - The HAProxy charm now installs `keepalived` directly for active-passive high

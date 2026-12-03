@@ -28,7 +28,8 @@ def test_haproxy_route_https_with_different_transport_protocols(
     Integrate haproxy with certificates and ca transfer.
 
     Assert that the communication between frontend<->haproxy and haproxy<->backend
-        supports both http/2 and http/1.1 transport protocols.
+        supports both http/2 and http/1.1 transport protocols. HTTP health checks are
+        also enabled over TLS to ensure the backend stays healthy when checked over HTTPS.
     """
     juju.integrate(
         f"{any_charm_haproxy_route_requirer}:require-tls-certificates",
@@ -83,6 +84,10 @@ def test_haproxy_route_https_with_different_transport_protocols(
                         "load_balancing_consistent_hashing": True,
                         "http_server_close": True,
                         "protocol": "https",
+                        "check_interval": 10,
+                        "check_rise": 2,
+                        "check_fall": 3,
+                        "check_path": "/",
                     }
                 ]
             ),
