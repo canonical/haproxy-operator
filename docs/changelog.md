@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Each revision is versioned by the date of the revision.
 
+## 2026-12-03
+
+- Added Prometheus alert rules for the `cos-agent` integration. The rules cover
+  HAProxy backend health, HTTP error rates, connection errors, session limits,
+  retries, and dropped logs.
+
 ## 2026-10-06
 
 - Rotate HAProxy logs daily or above 1 GiB, retaining seven rotated logs. Check
