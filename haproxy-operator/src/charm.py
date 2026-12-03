@@ -236,13 +236,11 @@ class HAProxyCharm(ops.CharmBase):
     def _on_install(self, _: typing.Any) -> None:
         """Install the haproxy service and reconcile."""
         self.haproxy_service.install()
-        self.keepalived_service.install()
         self._reconcile()
 
     @validate_config_and_tls(defer=False)
     def _on_config_changed(self, _: typing.Any) -> None:
         """Handle the config-changed event."""
-        self.keepalived_service.install()
         self._reconcile()
 
     @validate_config_and_tls(defer=False)
@@ -799,9 +797,13 @@ class HAProxyCharm(ops.CharmBase):
                     )
                     continue
                 if vip is not None:
-                    self.haproxy_route_tcp_provider.publish_proxied_endpoints(
-                        [f"{vip.ip}:{frontend.port}"], relation
+                    vip_address = str(vip.ip)
+                    endpoint = (
+                        f"[{vip_address}]:{frontend.port}"
+                        if vip.ip.version == 6
+                        else f"{vip_address}:{frontend.port}"
                     )
+                    self.haproxy_route_tcp_provider.publish_proxied_endpoints([endpoint], relation)
                     continue
                 self.haproxy_route_tcp_provider.publish_proxied_endpoints(
                     [

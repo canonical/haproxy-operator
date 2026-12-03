@@ -38,4 +38,6 @@ Sticky session should be configured explicitly at the load balancer level.
 
 An active-passive configuration consists of two or more nodes. In this configuration, only one unit is considered "active" at any given time. All other units are considered "passive", meaning they don't reply to incoming requests. The single entrypoint for all HAProxy charm units exists in the form of a virtual IP address. The charm manages `keepalived` internally to attach this virtual IP address to the "active" HAProxy unit and move it to a "passive" unit when the "active" unit goes down.
 
+The charm writes its `keepalived` configuration as a fragment in `/etc/keepalived/conf.d` so that it can coexist with other services that use `keepalived` on the same machine.
+
 See {ref}`how_to_configure_high_availability` for a guide to this configuration.

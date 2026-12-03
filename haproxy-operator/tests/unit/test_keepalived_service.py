@@ -17,23 +17,30 @@ from keepalived import (
 
 
 @pytest.mark.parametrize(
-    "which_return,expected_packages",
+    "keepalived_which,ip_which,expected_packages",
     [
-        pytest.param(None, ["keepalived"], id="not-installed"),
-        pytest.param("/usr/sbin/keepalived", None, id="already-installed"),
+        pytest.param(None, None, ["keepalived", "iproute2"], id="nothing-installed"),
+        pytest.param("/usr/sbin/keepalived", None, ["iproute2"], id="keepalived-installed"),
+        pytest.param(None, "/usr/sbin/ip", ["keepalived"], id="iproute2-installed"),
+        pytest.param("/usr/sbin/keepalived", "/usr/sbin/ip", None, id="all-installed"),
     ],
 )
 def test_install(
     monkeypatch: pytest.MonkeyPatch,
-    which_return: str | None,
+    keepalived_which: str | None,
+    ip_which: str | None,
     expected_packages: list[str] | None,
 ):
     """
     arrange: Given a KeepalivedService and the apt library mocked.
     act: Call KeepalivedService.install().
-    assert: The keepalived package is installed only when it is absent.
+    assert: Only the missing packages are installed.
     """
-    monkeypatch.setattr("keepalived.shutil.which", MagicMock(return_value=which_return))
+
+    def which(command: str) -> str | None:
+        return keepalived_which if command == "keepalived" else ip_which
+
+    monkeypatch.setattr("keepalived.shutil.which", MagicMock(side_effect=which))
     apt_add_package_mock = MagicMock()
     monkeypatch.setattr("keepalived.apt.add_package", apt_add_package_mock)
 
@@ -47,12 +54,16 @@ def test_install(
         )
 
 
-def _patch_keepalived_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+def _patch_keepalived_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[Path, Path]:
     """Point the keepalived configuration to a temporary directory."""
-    config_file = tmp_path / "keepalived.conf"
-    monkeypatch.setattr("keepalived.KEEPALIVED_CONFIG", config_file)
+    config_dir = tmp_path / "conf.d"
+    config_file = config_dir / "haproxy.conf"
+    main_config = tmp_path / "keepalived.conf"
     monkeypatch.setattr("keepalived.KEEPALIVED_CONFIG_DIR", tmp_path)
-    return config_file
+    monkeypatch.setattr("keepalived.KEEPALIVED_CONFIG_D", config_dir)
+    monkeypatch.setattr("keepalived.KEEPALIVED_CONFIG", config_file)
+    monkeypatch.setattr("keepalived.KEEPALIVED_MAIN_CONFIG", main_config)
+    return config_file, main_config
 
 
 @pytest.mark.parametrize(
@@ -158,9 +169,12 @@ def test_reconcile(
     act: Call KeepalivedService.reconcile().
     assert: The configuration and the service are reconciled as expected.
     """
-    config_file = _patch_keepalived_paths(monkeypatch, tmp_path)
+    config_file, main_config = _patch_keepalived_paths(monkeypatch, tmp_path)
     if initial_config is not None:
+        config_file.parent.mkdir(parents=True, exist_ok=True)
         config_file.write_text(initial_config)
+    install_mock = MagicMock()
+    monkeypatch.setattr("keepalived.KeepalivedService.install", install_mock)
     monkeypatch.setattr("keepalived.get_network_interface", MagicMock(return_value="eth0"))
     service_start_mock = MagicMock()
     service_reload_mock = MagicMock()
@@ -178,10 +192,56 @@ def test_reconcile(
 
     if vip is None:
         assert not config_file.exists()
+        install_mock.assert_not_called()
     else:
         config = config_file.read_text()
         assert "interface eth0" in config
         assert f"{vip} dev eth0" in config
+        assert "vrrp_instance haproxy_0" in config
+        assert f"include {config_file.parent}/*.conf" in main_config.read_text()
+        install_mock.assert_called()
     assert service_start_mock.call_count == expected_start_calls
     assert service_reload_mock.call_count == expected_reload_calls
     assert service_stop_mock.call_count == expected_stop_calls
+
+
+def test_reconcile_preserves_existing_main_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    """
+    arrange: Given an existing keepalived main configuration.
+    act: Call KeepalivedService.reconcile() with a virtual IP.
+    assert: The existing configuration is preserved and includes the conf.d fragment.
+    """
+    config_file, main_config = _patch_keepalived_paths(monkeypatch, tmp_path)
+    main_config.write_text("# managed by another service")
+    monkeypatch.setattr("keepalived.KeepalivedService.install", MagicMock())
+    monkeypatch.setattr("keepalived.get_network_interface", MagicMock(return_value="eth0"))
+    monkeypatch.setattr("keepalived.systemd.service_running", MagicMock(return_value=True))
+    monkeypatch.setattr("keepalived.systemd.service_reload", MagicMock())
+
+    KeepalivedService().reconcile(ip_interface("192.168.1.100/24"))
+
+    content = main_config.read_text()
+    assert content.startswith("# managed by another service\n")
+    assert f"include {config_file.parent}/*.conf" in content
+
+
+def test_stop_keeps_service_when_other_fragments_exist(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    """
+    arrange: Given another keepalived configuration fragment on the machine.
+    act: Call KeepalivedService.reconcile() without a virtual IP.
+    assert: Only the haproxy fragment is removed and the service keeps running.
+    """
+    config_file, _ = _patch_keepalived_paths(monkeypatch, tmp_path)
+    config_file.parent.mkdir(parents=True, exist_ok=True)
+    config_file.write_text("haproxy config")
+    (config_file.parent / "other.conf").write_text("other config")
+    service_stop_mock = MagicMock()
+    monkeypatch.setattr("keepalived.systemd.service_running", MagicMock(return_value=True))
+    monkeypatch.setattr("keepalived.systemd.service_stop", service_stop_mock)
+
+    KeepalivedService().reconcile(None)
+
+    assert not config_file.exists()
+    service_stop_mock.assert_not_called()
