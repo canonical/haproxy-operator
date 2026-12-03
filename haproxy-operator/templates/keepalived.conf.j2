@@ -4,7 +4,7 @@ global_defs {
   script_user root
 }
 
-vrrp_instance vrrp_0 {
+vrrp_instance haproxy_0 {
   state BACKUP
   interface {{ interface }}
   virtual_router_id 1

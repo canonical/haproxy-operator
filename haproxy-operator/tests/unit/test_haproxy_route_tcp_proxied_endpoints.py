@@ -104,15 +104,17 @@ def test_tcp_proxied_endpoints_peer_unit_addresses(tcp_reconcile_context, peer_r
 
 
 @pytest.mark.parametrize(
-    "vip",
+    "vip,expected_endpoint",
     [
-        pytest.param("10.0.0.250", id="address"),
-        pytest.param("10.0.0.250/24", id="cidr"),
+        pytest.param("10.0.0.250", "10.0.0.250:6000", id="address"),
+        pytest.param("10.0.0.250/24", "10.0.0.250:6000", id="cidr"),
+        pytest.param("2001:db8::1", "[2001:db8::1]:6000", id="ipv6-address"),
+        pytest.param("2001:db8::1/64", "[2001:db8::1]:6000", id="ipv6-cidr"),
     ],
 )
 @pytest.mark.usefixtures("systemd_mock", "mocks_external_calls")
 def test_tcp_proxied_endpoints_use_vip_when_configured(
-    tcp_reconcile_context, peer_relation, vip
+    tcp_reconcile_context, peer_relation, vip, expected_endpoint
 ) -> None:
     """
     arrange: Create a haproxy-route-tcp relation without SNI and configure a virtual IP.
@@ -135,7 +137,7 @@ def test_tcp_proxied_endpoints_use_vip_when_configured(
 
     out_tcp_relation = out.get_relation(tcp_relation.id)
     endpoints = json.loads(out_tcp_relation.local_app_data["endpoints"])
-    assert endpoints == ["10.0.0.250:6000"]
+    assert endpoints == [expected_endpoint]
 
 
 @pytest.mark.usefixtures("systemd_mock", "mocks_external_calls")

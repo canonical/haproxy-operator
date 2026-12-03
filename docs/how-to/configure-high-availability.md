@@ -14,19 +14,18 @@ juju deploy haproxy --channel=3.2/edge -n 3
 
 ## Configure a virtual IP
 
-A virtual IP is shared between all HAProxy units and serves as the single entrypoint to all requirer applications. To add a virtual IP to the HAProxy deployment, use a free IP address from the network of the HAProxy units. This example takes the first available address on the LXD subnet.
+A virtual IP is shared between all HAProxy units and serves as the single entrypoint to all requirer applications. Choose a free address from the same subnet as the HAProxy units. The address must not be assigned to another host and must not be part of a DHCP pool managed by the underlying platform.
+
+The following example uses `10.0.0.50`; replace it with a free address in your environment. The address can optionally include a CIDR prefix length, for example `10.0.0.50/24`.
 
 ```
-HAPROXY_IP="$(juju status --format json | jq -r '.applications.haproxy.units."haproxy/0"."public-address"')"
-VIP="$(echo "${HAPROXY_IP}" | awk -F'.' '{print $1,$2,$3,2}' OFS='.')"
+VIP="10.0.0.50"
 juju config haproxy vip="${VIP}"
 ```
 
-The charm installs and configures `keepalived` on each unit and starts it only
-when the `vip` option is set. When the option is removed, the charm stops
-`keepalived`.
+The charm installs `keepalived` on each unit only when the `vip` option is set. The generated configuration is written to `/etc/keepalived/conf.d/haproxy.conf` so that it does not overwrite configuration managed by other services that use `keepalived` on the same machine. When the option is removed, the charm stops `keepalived`.
 
-Test our configuration by sending a request to the `$VIP`. You should see that the request is properly handled by HAProxy.
+Test the configuration by sending a request to the `$VIP`. You should see that the request is properly handled by HAProxy.
 
 ```
 curl "${VIP}"

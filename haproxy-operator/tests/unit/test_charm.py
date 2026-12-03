@@ -34,7 +34,7 @@ def test_install(context_with_install_mock, base_state, event):
     """
     arrange: prepare some state with peer relation
     act: run install or upgrade-charm
-    assert: status is active
+    assert: status is active and keepalived is not installed without a VIP
     """
     context, (install_mock, reconcile_default_mock, keepalived_install_mock, *_) = (
         context_with_install_mock
@@ -42,20 +42,22 @@ def test_install(context_with_install_mock, base_state, event):
     state = ops.testing.State(**base_state)
     context.run(getattr(context.on, event)(), state)
     install_mock.assert_called_once()
-    keepalived_install_mock.assert_called_once()
+    keepalived_install_mock.assert_not_called()
     reconcile_default_mock.assert_called_once()
 
 
-def test_config_changed_installs_keepalived(context_with_install_mock, base_state):
+def test_config_changed_does_not_install_keepalived_without_vip(
+    context_with_install_mock, base_state
+):
     """
-    arrange: prepare a state with peer relation
+    arrange: prepare a state with peer relation and no virtual IP
     act: run config-changed
-    assert: keepalived is installed
+    assert: keepalived is not installed
     """
     context, (*_, keepalived_install_mock, _) = context_with_install_mock
     state = ops.testing.State(**base_state)
     context.run(context.on.config_changed(), state)
-    keepalived_install_mock.assert_called_once()
+    keepalived_install_mock.assert_not_called()
 
 
 @pytest.mark.usefixtures("systemd_mock", "mocks_external_calls")
