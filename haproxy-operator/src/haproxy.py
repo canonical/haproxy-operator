@@ -14,9 +14,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from subprocess import CalledProcessError, run  # nosec
 
-from charmlibs import apt
+from charmlibs import apt, systemd
 from charms.haproxy.v0.ddos_protection import DDoSProtectionProviderAppData
-from charms.operator_libs_linux.v1 import systemd
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import IPvAnyAddress, IPvAnyNetwork
 
