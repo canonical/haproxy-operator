@@ -364,6 +364,15 @@ wheels = [
 ]
 
 [[package]]
+name = "charmlibs-systemd"
+version = "1.0.0.post0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e1/8b/b46c17c458b109dbb9590e994de765fedfa609cee93d6e7cfabe3d599adc/charmlibs_systemd-1.0.0.post0.tar.gz", hash = "sha256:0f978a103524fe1ef34c350930b29b45677ae5c175368e86cea7a1530ccaa0b5", size = 15819, upload-time = "2026-06-16T05:39:46.401Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8c/de/97cb49c150b8c1592483bde9370ce46462be8f6f9c3a8a52748f131fdc56/charmlibs_systemd-1.0.0.post0-py3-none-any.whl", hash = "sha256:9e7578b98344ab237fdc6e48491f98fd80239b8802feb72c5c0ff3a9f70019da", size = 4951, upload-time = "2026-06-16T05:39:45.389Z" },
+]
+
+[[package]]
 name = "charset-normalizer"
 version = "3.5.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1034,6 +1043,7 @@ source = { virtual = "haproxy-operator" }
 dependencies = [
     { name = "charmlibs-apt" },
     { name = "charmlibs-interfaces-tls-certificates" },
+    { name = "charmlibs-systemd" },
     { name = "cosl" },
     { name = "cryptography" },
     { name = "haproxy-libs" },
@@ -1101,6 +1111,7 @@ unit = [
 requires-dist = [
     { name = "charmlibs-apt", specifier = "~=1.0" },
     { name = "charmlibs-interfaces-tls-certificates", specifier = ">=1.8.1" },
+    { name = "charmlibs-systemd", specifier = "~=1.0" },
     { name = "cosl", specifier = "==1.12.1" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "haproxy-libs", editable = "lib" },
