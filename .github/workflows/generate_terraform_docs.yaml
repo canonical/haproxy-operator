@@ -24,7 +24,7 @@ permissions:
 jobs:
   terraform-docs:
     name: Update Terraform documentation
-    uses: canonical/operator-workflows/.github/workflows/generate_terraform_docs.yaml@3046da45237aa86dcdcd83c299e1380842b473cc  # main
+    uses: canonical/operator-workflows/.github/workflows/generate_terraform_docs.yaml@aac08ac1e40dfd4f7e22e0c3bbbab1b278f46986  # main
     secrets: inherit
     with:
       terraform-directory: terraform/charm/haproxy,terraform/charm/haproxy_ddos_protection_configurator,terraform/charm/haproxy_spoe_auth,terraform/product
