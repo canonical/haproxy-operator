@@ -83,11 +83,15 @@ def get_network_interface(address: str) -> str:
             f"Could not parse the route lookup output for the virtual IP {address}."
         ) from exc
 
-    if not routes or not routes[0].get("dev"):
+    if (
+        not isinstance(routes, list)
+        or not routes
+        or not isinstance(routes[0], dict)
+        or not routes[0].get("dev")
+    ):
         raise KeepalivedConfigurationError(
             f"Could not determine the network interface for the virtual IP {address}."
         )
-    return routes[0]["dev"]
 
 
 class KeepalivedService:
