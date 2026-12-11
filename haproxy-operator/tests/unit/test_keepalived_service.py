@@ -17,18 +17,15 @@ from keepalived import (
 
 
 @pytest.mark.parametrize(
-    "keepalived_which,ip_which,expected_packages",
+    "keepalived_which,expected_packages",
     [
-        pytest.param(None, None, ["keepalived", "iproute2"], id="nothing-installed"),
-        pytest.param("/usr/sbin/keepalived", None, ["iproute2"], id="keepalived-installed"),
-        pytest.param(None, "/usr/sbin/ip", ["keepalived"], id="iproute2-installed"),
-        pytest.param("/usr/sbin/keepalived", "/usr/sbin/ip", None, id="all-installed"),
+        pytest.param(None, ["keepalived"], id="not-installed"),
+        pytest.param("/usr/sbin/keepalived", None, id="already-installed"),
     ],
 )
 def test_install(
     monkeypatch: pytest.MonkeyPatch,
     keepalived_which: str | None,
-    ip_which: str | None,
     expected_packages: list[str] | None,
 ):
     """
@@ -36,11 +33,7 @@ def test_install(
     act: Call KeepalivedService.install().
     assert: Only the missing packages are installed.
     """
-
-    def which(command: str) -> str | None:
-        return keepalived_which if command == "keepalived" else ip_which
-
-    monkeypatch.setattr("keepalived.shutil.which", MagicMock(side_effect=which))
+    monkeypatch.setattr("keepalived.shutil.which", MagicMock(return_value=keepalived_which))
     apt_add_package_mock = MagicMock()
     monkeypatch.setattr("keepalived.apt.add_package", apt_add_package_mock)
 

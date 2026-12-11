@@ -19,7 +19,6 @@ from pydantic import IPvAnyInterface
 from state.exception import CharmStateValidationBaseError
 
 APT_PACKAGE_NAME = "keepalived"
-IPROUTE2_PACKAGE_NAME = "iproute2"
 KEEPALIVED_SERVICE = "keepalived"
 KEEPALIVED_CONFIG_DIR = Path("/etc/keepalived")
 KEEPALIVED_CONFIG_D = KEEPALIVED_CONFIG_DIR / "conf.d"
@@ -39,18 +38,13 @@ def keepalived_to_install() -> list[str]:
 
     Keepalived writes its configuration as a fragment in ``conf.d`` so that it
     can coexist with other services that use keepalived on the same machine.
-    The ``ip`` command from ``iproute2`` is used to discover the interface for
-    the virtual IP.
 
     Returns:
         list[str]: The packages to install, or an empty list when they are present.
     """
-    packages = []
     if not shutil.which(APT_PACKAGE_NAME):
-        packages.append(APT_PACKAGE_NAME)
-    if not shutil.which("ip"):
-        packages.append(IPROUTE2_PACKAGE_NAME)
-    return packages
+        return [APT_PACKAGE_NAME]
+    return []
 
 
 def get_network_interface(address: str) -> str:
