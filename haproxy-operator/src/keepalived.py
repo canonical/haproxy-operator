@@ -20,10 +20,7 @@ from state.exception import CharmStateValidationBaseError
 
 APT_PACKAGE_NAME = "keepalived"
 KEEPALIVED_SERVICE = "keepalived"
-KEEPALIVED_CONFIG_DIR = Path("/etc/keepalived")
-KEEPALIVED_CONFIG_D = KEEPALIVED_CONFIG_DIR / "conf.d"
-KEEPALIVED_CONFIG = KEEPALIVED_CONFIG_D / "haproxy.conf"
-KEEPALIVED_MAIN_CONFIG = KEEPALIVED_CONFIG_DIR / "keepalived.conf"
+KEEPALIVED_CONFIG = Path("/etc/keepalived/keepalived.conf")
 KEEPALIVED_CONFIG_TEMPLATE = "keepalived.conf.j2"
 
 logger = logging.getLogger(__name__)
@@ -35,9 +32,6 @@ class KeepalivedConfigurationError(CharmStateValidationBaseError):
 
 def keepalived_to_install() -> list[str]:
     """Return the apt packages needed to run keepalived.
-
-    Keepalived writes its configuration as a fragment in ``conf.d`` so that it
-    can coexist with other services that use keepalived on the same machine.
 
     Returns:
         list[str]: The packages to install, or an empty list when they are present.
@@ -92,6 +86,7 @@ def get_network_interface(address: str) -> str:
         raise KeepalivedConfigurationError(
             f"Could not determine the network interface for the virtual IP {address}."
         )
+    return routes[0]["dev"]
 
 
 class KeepalivedService:
@@ -128,12 +123,15 @@ class KeepalivedService:
         address = str(vip.ip)
         interface = get_network_interface(address)
         changed = self._write_config(self._render_config(vip, interface))
-        if not systemd.service_running(KEEPALIVED_SERVICE):
-            logger.info("Starting keepalived for virtual IP %s.", vip)
-            systemd.service_start(KEEPALIVED_SERVICE)
-        elif changed:
-            logger.info("Reloading keepalived for virtual IP %s.", vip)
-            systemd.service_reload(KEEPALIVED_SERVICE)
+        try:
+            if not systemd.service_running(KEEPALIVED_SERVICE):
+                logger.info("Starting keepalived for virtual IP %s.", vip)
+                systemd.service_start(KEEPALIVED_SERVICE)
+            elif changed:
+                logger.info("Reloading keepalived for virtual IP %s.", vip)
+                systemd.service_reload(KEEPALIVED_SERVICE)
+        except systemd.SystemdError as exc:
+            raise KeepalivedConfigurationError("Failed to start keepalived service.") from exc
 
     def _render_config(self, vip: IPvAnyInterface, interface: str) -> str:
         """Render the keepalived configuration.
@@ -157,45 +155,22 @@ class KeepalivedService:
     def _write_config(self, config: str) -> bool:
         """Write the keepalived configuration if it changed.
 
-        The configuration is written to a fragment in ``conf.d`` so that it
-        does not overwrite configuration managed by other services on the same
-        machine.
-
         Args:
             config: The rendered keepalived configuration.
 
         Returns:
             bool: Whether the configuration changed.
         """
-        KEEPALIVED_CONFIG_D.mkdir(parents=True, exist_ok=True)
-        self._ensure_conf_d_included()
+        KEEPALIVED_CONFIG.parent.mkdir(parents=True, exist_ok=True)
         if KEEPALIVED_CONFIG.exists() and KEEPALIVED_CONFIG.read_text() == config:
             return False
         KEEPALIVED_CONFIG.write_text(config)
         KEEPALIVED_CONFIG.chmod(0o644)
         return True
 
-    def _ensure_conf_d_included(self) -> None:
-        """Ensure the main keepalived configuration includes the conf.d directory."""
-        KEEPALIVED_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        include_line = f"include {KEEPALIVED_CONFIG_D}/*.conf"
-        if KEEPALIVED_MAIN_CONFIG.exists():
-            content = KEEPALIVED_MAIN_CONFIG.read_text()
-            if include_line in content:
-                return
-            if content and not content.endswith("\n"):
-                content += "\n"
-            KEEPALIVED_MAIN_CONFIG.write_text(f"{content}{include_line}\n")
-        else:
-            KEEPALIVED_MAIN_CONFIG.write_text(f"{include_line}\n")
-        KEEPALIVED_MAIN_CONFIG.chmod(0o644)
-
     def _stop(self) -> None:
-        """Stop keepalived and remove its configuration fragment."""
+        """Stop keepalived and remove its configuration."""
         KEEPALIVED_CONFIG.unlink(missing_ok=True)
-        if any(KEEPALIVED_CONFIG_D.glob("*.conf")):
-            logger.info("Leaving keepalived running because other configurations are present.")
-            return
         if systemd.service_running(KEEPALIVED_SERVICE):
             logger.info("Stopping keepalived because no virtual IP is configured.")
             systemd.service_stop(KEEPALIVED_SERVICE)

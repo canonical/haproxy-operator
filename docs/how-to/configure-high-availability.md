@@ -23,7 +23,7 @@ VIP="10.0.0.50"
 juju config haproxy vip="${VIP}"
 ```
 
-The charm installs `keepalived` on each unit only when the `vip` option is set. The generated configuration is written to `/etc/keepalived/conf.d/haproxy.conf` so that it does not overwrite configuration managed by other services that use `keepalived` on the same machine. When the option is removed, the charm stops `keepalived`.
+The charm installs `keepalived` on each unit only when the `vip` option is set. The generated configuration is written to `/etc/keepalived/keepalived.conf`. When the option is removed, the charm stops `keepalived`.
 
 Test the configuration by sending a request to the `$VIP`. You should see that the request is properly handled by HAProxy.
 

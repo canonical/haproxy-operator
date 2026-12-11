@@ -62,7 +62,7 @@ def test_config_changed_does_not_install_keepalived_without_vip(
 
 @pytest.mark.usefixtures("systemd_mock", "mocks_external_calls")
 def test_config_changed_reconciles_keepalived_with_vip(
-    monkeypatch: pytest.MonkeyPatch, base_state
+    monkeypatch: pytest.MonkeyPatch, base_state, keepalived_config_context
 ):
     """
     arrange: prepare a state with a virtual IP.
@@ -71,36 +71,33 @@ def test_config_changed_reconciles_keepalived_with_vip(
     """
     reconcile_mock = MagicMock()
     monkeypatch.setattr("keepalived.KeepalivedService.reconcile", reconcile_mock)
-    monkeypatch.setattr("keepalived.KeepalivedService.install", MagicMock())
-    monkeypatch.setattr("haproxy.HAProxyService.reconcile_default", MagicMock())
     state = ops.testing.State(**{**base_state, "config": {"vip": "10.0.0.100/24"}})
-    context = ops.testing.Context(HAProxyCharm)
 
-    context.run(context.on.config_changed(), state)
+    keepalived_config_context.run(keepalived_config_context.on.config_changed(), state)
 
     reconcile_mock.assert_called_once()
     assert reconcile_mock.call_args.args[0] == ip_interface("10.0.0.100/24")
 
 
 @pytest.mark.usefixtures("systemd_mock", "mocks_external_calls")
-def test_config_changed_invalid_vip_blocks(monkeypatch: pytest.MonkeyPatch, base_state):
+def test_config_changed_invalid_vip_blocks(base_state, keepalived_config_context):
     """
     arrange: prepare a state with an invalid virtual IP.
     act: run config-changed.
     assert: the unit is blocked because the configuration is invalid.
     """
-    monkeypatch.setattr("haproxy.HAProxyService.reconcile_default", MagicMock())
     state = ops.testing.State(**{**base_state, "config": {"vip": "not-an-ip"}})
-    context = ops.testing.Context(HAProxyCharm)
 
-    out = context.run(context.on.config_changed(), state)
+    out = keepalived_config_context.run(keepalived_config_context.on.config_changed(), state)
 
     assert out.unit_status.name == ops.testing.BlockedStatus.name
     assert "vip" in out.unit_status.message
 
 
 @pytest.mark.usefixtures("systemd_mock", "mocks_external_calls")
-def test_config_changed_keepalived_error_blocks(monkeypatch: pytest.MonkeyPatch, base_state):
+def test_config_changed_keepalived_error_blocks(
+    monkeypatch: pytest.MonkeyPatch, base_state, keepalived_config_context
+):
     """
     arrange: prepare a state where keepalived reconciliation fails.
     act: run config-changed.
@@ -108,12 +105,9 @@ def test_config_changed_keepalived_error_blocks(monkeypatch: pytest.MonkeyPatch,
     """
     error = KeepalivedConfigurationError("Could not configure keepalived.")
     monkeypatch.setattr("keepalived.KeepalivedService.reconcile", MagicMock(side_effect=error))
-    monkeypatch.setattr("keepalived.KeepalivedService.install", MagicMock())
-    monkeypatch.setattr("haproxy.HAProxyService.reconcile_default", MagicMock())
     state = ops.testing.State(**{**base_state, "config": {"vip": "10.0.0.100/24"}})
-    context = ops.testing.Context(HAProxyCharm)
 
-    out = context.run(context.on.config_changed(), state)
+    out = keepalived_config_context.run(keepalived_config_context.on.config_changed(), state)
 
     assert out.unit_status.name == ops.testing.BlockedStatus.name
     assert "Could not configure keepalived." in out.unit_status.message

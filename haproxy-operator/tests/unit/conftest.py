@@ -220,6 +220,14 @@ def context_with_install_mock_fixture():
         )
 
 
+@pytest.fixture(name="keepalived_config_context")
+def keepalived_config_context_fixture(monkeypatch: pytest.MonkeyPatch):
+    """Provide a config-changed context with keepalived external calls mocked."""
+    monkeypatch.setattr("keepalived.KeepalivedService.install", MagicMock())
+    monkeypatch.setattr("haproxy.HAProxyService.reconcile_default", MagicMock())
+    return Context(charm_type=HAProxyCharm)
+
+
 @pytest.fixture(name="context_with_reconcile_mock")
 def context_with_reconcile_mock_fixture():
     """Context relation fixture.
