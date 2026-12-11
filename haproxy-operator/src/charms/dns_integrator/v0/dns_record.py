@@ -96,7 +96,7 @@ LIBAPI = 0
 
 # Increment this PATCH version before using `charmcraft publish-lib` or reset
 # to 0 if you are raising the major API version
-LIBPATCH = 2
+LIBPATCH = 4
 
 PYDEPS = ["pydantic>=2"]
 
@@ -448,7 +448,8 @@ class DNSRecordRequires(DNSRecordBase):
         try:
             self.model.get_secret(label=secret_label)
         except ops.SecretNotFoundError:
-            charm.app.add_secret({"namespace": str(uuid_module.uuid4())}, label=secret_label)
+            if charm.unit.is_leader():
+                charm.app.add_secret({"namespace": str(uuid_module.uuid4())}, label=secret_label)
 
     @staticmethod
     def _create_record_request(
