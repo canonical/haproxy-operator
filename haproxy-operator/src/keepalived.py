@@ -12,8 +12,7 @@ import shutil
 import subprocess  # nosec B404
 from pathlib import Path
 
-from charmlibs import apt
-from charms.operator_libs_linux.v1 import systemd
+from charmlibs import apt, systemd
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import IPvAnyInterface
 
