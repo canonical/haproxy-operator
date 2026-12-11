@@ -64,10 +64,8 @@ def hashed_charm_state_fixture() -> CharmState:
 @pytest.fixture(scope="function", name="systemd_mock")
 def systemd_mock_fixture(monkeypatch: pytest.MonkeyPatch):
     """Mock systemd lib methods."""
-    monkeypatch.setattr("charms.operator_libs_linux.v1.systemd.service_reload", MagicMock())
-    monkeypatch.setattr(
-        "charms.operator_libs_linux.v1.systemd.service_running", MagicMock(return_value=True)
-    )
+    monkeypatch.setattr("charmlibs.systemd.service_reload", MagicMock())
+    monkeypatch.setattr("charmlibs.systemd.service_running", MagicMock(return_value=True))
 
 
 @pytest.fixture(scope="function", name="mocks_external_calls")
