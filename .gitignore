@@ -39,3 +39,4 @@ artifacts.build.yaml
 
 .worktrees
 **/superpowers/**
+.opencode/
