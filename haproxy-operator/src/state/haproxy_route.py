@@ -282,13 +282,34 @@ class HAProxyRouteBackend:
         return f"{LEADING_SPACE}ssl ca-file {HAPROXY_CAS_FILE} alpn h2 check-alpn h2"
 
     @property
+    def http_check_connect_configuration(self) -> str:
+        """Build the arguments for the http-check connect directive.
+
+        For HTTPS backends the health check must also connect over TLS and offer
+        the same ALPN protocols as regular backend connections.
+
+        Returns:
+            str: The http-check connect arguments, or an empty string if no
+            dedicated connect directive is needed.
+        """
+        if self.application_data.check is None:
+            return ""
+        arguments: list[str] = []
+        if self.application_data.check.port:
+            arguments.append(f"port {self.application_data.check.port}")
+        if self.application_data.protocol == "https":
+            arguments.extend(["ssl", "alpn h2,http/1.1"])
+        return " ".join(arguments)
+
+    @property
     def enable_http_check(self) -> bool:
         """Return whether to enable HTTP health checks.
 
         Returns:
-            bool: True if backend protocol is HTTP, False otherwise.
+            bool: True if backend protocol is HTTP or if a health check is
+            configured for an HTTPS backend, False otherwise.
         """
-        return self.application_data.protocol == "http"
+        return self.application_data.protocol == "http" or self.application_data.check is not None
 
 
 @dataclass(frozen=True)
