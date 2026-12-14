@@ -1,0 +1,20 @@
+version_schema: 2
+
+changes:
+  - title: Added Prometheus alert rules for the COS integration
+    author: tphan025
+    type: minor
+    description: >
+      Added Prometheus alert rules that the HAProxy charm publishes through the
+      `cos-agent` integration. The rules cover backend and server health-check
+      failures, HTTP 4xx/5xx error rates, connection and response errors, session
+      limits, pending requests, retries, dropped logs, and the absence of alive
+      backends. Alert thresholds are based on the upstream embedded-exporter
+      defaults and can be tuned by users.
+    urls:
+      pr:
+        - https://github.com/canonical/haproxy-operator/pull/766
+      related_doc:
+      related_issue: https://github.com/canonical/haproxy-operator/issues/602
+    visibility: public
+    highlight: false
