@@ -59,7 +59,6 @@ Thinking about using the HAProxy operator for your next project?
 
 ```{toctree}
 :hidden:
-:maxdepth: 1
 Tutorial <tutorial/index.md>
 How-to guides <how-to/index.md>
 Reference <reference/index.md>
@@ -68,6 +67,5 @@ Explanation <explanation/index.md>
 
 ```{toctree}
 :hidden:
-:maxdepth: 1
 Release notes <release-notes/index.md>
 ```
