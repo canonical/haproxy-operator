@@ -264,6 +264,20 @@ def test_dump_requirer_application_data_sni_with_tls_disabled():
         )
 
 
+def test_dump_requirer_application_data_additional_snis_with_tls_disabled():
+    """
+    arrange: Create application data with additional SNIs and TLS disabled.
+    act: Validate the model.
+    assert: ValidationError is raised.
+    """
+    with pytest.raises(ValidationError):
+        TcpRequirerApplicationData(
+            port=8080,
+            additional_snis=["api.haproxy.internal"],
+            enforce_tls=False,
+        )
+
+
 def test_dump_requirer_application_data():
     """
     arrange: Create a TcpRequirerApplicationData model with valid data.
@@ -445,6 +459,7 @@ def test_requirer_application_data_complete_configuration(mock_relation_data):
         backend_port=mock_relation_data["backend_port"],
         hosts=mock_relation_data["hosts"],
         sni=mock_relation_data["sni"],
+        additional_snis=["api2.haproxy.internal", "*.wild.haproxy.internal"],
         check=TCPServerHealthCheck(
             interval=mock_relation_data["check"]["interval"],
             rise=mock_relation_data["check"]["rise"],
@@ -461,6 +476,7 @@ def test_requirer_application_data_complete_configuration(mock_relation_data):
     assert data.port == 8080
     assert data.backend_port == 9090
     assert data.sni == "api.haproxy.internal"
+    assert data.additional_snis == ["api2.haproxy.internal", "*.wild.haproxy.internal"]
     assert data.enforce_tls is True
     assert data.tls_terminate is True
     assert len(data.ip_deny_list) == 1
@@ -485,6 +501,28 @@ def test_requirer_application_data_with_invalid_wildcard_sni(invalid_sni):
         TcpRequirerApplicationData(
             port=8080,
             sni=invalid_sni,
+            enforce_tls=True,
+        )
+
+
+@pytest.mark.parametrize(
+    "invalid_sni",
+    [
+        "*.com",  # Wildcard at TLD level
+        "*invalid.com",  # Asterisk not at start
+        "test.*.com",  # Wildcard in the middle
+    ],
+)
+def test_requirer_application_data_with_invalid_wildcard_additional_sni(invalid_sni):
+    """
+    arrange: Create application data with an invalid wildcard additional SNI.
+    act: Attempt to create a TcpRequirerApplicationData model.
+    assert: ValidationError is raised.
+    """
+    with pytest.raises(ValidationError):
+        TcpRequirerApplicationData(
+            port=8080,
+            additional_snis=[invalid_sni],
             enforce_tls=True,
         )
 
@@ -1065,6 +1103,7 @@ def test_requirer_application_data_round_trip_with_all_fields():
         backend_port=5000,
         hosts=["10.0.0.1", "10.0.0.2"],
         sni="api.haproxy.internal",
+        additional_snis=["api2.haproxy.internal", "*.wild.haproxy.internal"],
         check_interval=15,
         check_rise=3,
         check_fall=2,
@@ -1117,6 +1156,10 @@ def test_requirer_application_data_round_trip_with_all_fields():
     assert json.loads(databag["bandwidth_limit"]) == {"upload": 1024, "download": 2048}
     assert json.loads(databag["retry"]) == {"count": 3, "redispatch": True}
     assert json.loads(databag["timeout"]) == {"server": 45, "connect": 15, "queue": 5}
+    assert json.loads(databag["additional_snis"]) == [
+        "api2.haproxy.internal",
+        "*.wild.haproxy.internal",
+    ]
     assert json.loads(databag["ip_deny_list"]) == ["10.0.0.9"]
     assert json.loads(unit_databag["address"]) == "10.0.0.1"
 
@@ -1127,6 +1170,10 @@ def test_requirer_application_data_round_trip_with_all_fields():
     assert loaded.backend_port == 5000
     assert [str(host) for host in loaded.hosts] == ["10.0.0.1", "10.0.0.2"]
     assert loaded.sni == "api.haproxy.internal"
+    assert loaded.additional_snis == [
+        "api2.haproxy.internal",
+        "*.wild.haproxy.internal",
+    ]
     assert loaded.check == TCPServerHealthCheck(
         interval=15,
         rise=3,

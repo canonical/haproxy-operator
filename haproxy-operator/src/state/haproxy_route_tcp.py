@@ -26,11 +26,11 @@ class HAProxyRouteTcpFrontendValidationError(CharmStateValidationBaseError):
 class BackendRoutingConfiguration(NamedTuple):
     """A representation of backend routing configuration.
     Attrs:
-        acl: The ACL condition for routing.
+        acls: The ACL conditions for routing.
         use_backend: haproxy use_backend configuration.
     """
 
-    acl: str
+    acls: list[str]
     use_backend: str
 
 
@@ -237,6 +237,58 @@ class HAProxyRouteTcpBackend(HaproxyRouteTcpRequirerData):
             return f"-m end {self.application_data.sni[1:]}"
         return f"-i {self.application_data.sni}"
 
+    @property
+    def snis(self) -> list[str]:
+        """Get all SNIs routed to this backend.
+
+        Includes the primary SNI, if set, followed by any additional SNIs.
+
+        Returns:
+            list[str]: The list of SNIs for this backend.
+        """
+        snis = list(self.application_data.additional_snis)
+        if self.application_data.sni is not None:
+            snis.insert(0, self.application_data.sni)
+        return snis
+
+    @property
+    def standard_snis(self) -> list[str]:
+        """Get the standard (non-wildcard) SNIs for this backend.
+
+        Returns:
+            list[str]: The standard SNIs.
+        """
+        return [sni for sni in self.snis if not sni.startswith("*.")]
+
+    @property
+    def wildcard_snis(self) -> list[str]:
+        """Get the wildcard SNIs for this backend, stripped of the leading wildcard.
+
+        For example, ``*.example.com`` becomes ``.example.com`` so it can be used
+        with an HAProxy ``-m end`` match.
+
+        Returns:
+            list[str]: The wildcard SNIs.
+        """
+        return [sni[1:] for sni in self.snis if sni.startswith("*.")]
+
+    @property
+    def sni_match_rules(self) -> list[str]:
+        """Get the HAProxy ACL match rules for all SNIs of this backend.
+
+        Returns a rule for standard SNIs and a separate rule for wildcard SNIs,
+        because the two require different HAProxy match methods.
+
+        Returns:
+            list[str]: The match rule strings, empty if the backend has no SNI.
+        """
+        rules: list[str] = []
+        if standard_snis := self.standard_snis:
+            rules.append(f"-i {' '.join(standard_snis)}")
+        if wildcard_snis := self.wildcard_snis:
+            rules.append(f"-m end {' '.join(wildcard_snis)}")
+        return rules
+
 
 @dataclass
 class HAProxyRouteTcpFrontend:
@@ -282,7 +334,7 @@ class HAProxyRouteTcpFrontend:
         without_tls_terminate: list[HAProxyRouteTcpBackend] = []
         non_routable_ids: set[int] = set[int]()
         for backend in backends:
-            if not backend.application_data.enforce_tls or backend.application_data.sni is None:
+            if not backend.application_data.enforce_tls or not backend.snis:
                 non_routable_ids.add(backend.relation_id)
                 continue
             if backend.application_data.tls_terminate:
@@ -322,7 +374,7 @@ class HAProxyRouteTcpFrontend:
                 backends=backends,
                 # Without an SNI the lone backend serves all traffic; with an SNI it
                 # is routed by the SNI ACL and the default backend rejects the rest.
-                default_backend=backend if backend.sni_match_rule is None else None,
+                default_backend=backend if not backend.snis else None,
                 enforce_tls=backend.application_data.enforce_tls,
                 tls_terminate=backend.application_data.tls_terminate,
                 relation_ids_with_invalid_data=set[int](),
@@ -409,21 +461,26 @@ class HAProxyRouteTcpFrontend:
         """Get the routing configuration for each backend.
 
         Returns:
-            list[BackendRoutingConfiguration]: List of SNI ACL and use_backend configuration.
+            list[BackendRoutingConfiguration]: List of SNI ACLs and use_backend configurations.
         """
-        acls: list[BackendRoutingConfiguration] = []
+        routing_configurations: list[BackendRoutingConfiguration] = []
         for backend in self.backends:
-            if sni_match_rule := backend.sni_match_rule:
-                sni_fetch_method = (
-                    "ssl_fc_sni" if backend.application_data.tls_terminate else "req.ssl_sni"
+            if not (sni_match_rules := backend.sni_match_rules):
+                continue
+            sni_fetch_method = (
+                "ssl_fc_sni" if backend.application_data.tls_terminate else "req.ssl_sni"
+            )
+            acls = [
+                f"acl is_{backend.name} {sni_fetch_method} {sni_match_rule}"
+                for sni_match_rule in sni_match_rules
+            ]
+            routing_configurations.append(
+                BackendRoutingConfiguration(
+                    acls=acls,
+                    use_backend=f"use_backend {backend.name} if is_{backend.name}",
                 )
-                acls.append(
-                    BackendRoutingConfiguration(
-                        acl=f"acl is_{backend.name} {sni_fetch_method} {sni_match_rule}",
-                        use_backend=f"use_backend {backend.name} if is_{backend.name}",
-                    )
-                )
-        return acls
+            )
+        return routing_configurations
 
     @property
     def is_sni_routing_enabled(self) -> bool:
