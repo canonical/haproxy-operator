@@ -1,0 +1,18 @@
+version_schema: 2
+
+changes:
+  - title: Added `additional_snis` support to `haproxy-route-tcp`
+    author: tphan025
+    type: minor
+    description: >
+      The `haproxy-route-tcp` library now supports an `additional_snis` field,
+      allowing a backend to be routed through multiple SNIs. The generated
+      HAProxy frontend ACLs include the additional SNIs, with wildcard entries
+      matched using `-m end`.
+    urls:
+      pr:
+        - https://github.com/canonical/haproxy-operator/pull/810
+      related_doc:
+      related_issue: https://warthogs.atlassian.net/browse/ISD-7936
+    visibility: public
+    highlight: true
