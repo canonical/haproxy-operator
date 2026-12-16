@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 Each revision is versioned by the date of the revision.
 
+## 2026-12-16
+
+- Added support for routing multiple SNIs to the same `haproxy-route-tcp` backend
+  through the new `additional_snis` relation field.
+
 ## 2026-11-23
 
 - Restored the `vip` configuration option. When set, the charm renders a
