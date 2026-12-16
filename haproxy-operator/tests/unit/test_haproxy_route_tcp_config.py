@@ -57,6 +57,19 @@ from .conftest import build_haproxy_route_tcp_relation
             id="proxy-protocol",
         ),
         pytest.param(
+            {
+                "port": 4444,
+                "backend_port": 4000,
+                "sni": "example.com",
+                "additional_snis": ["api.example.com", "*.wild.example.com"],
+            },
+            [
+                "acl is_tcp-requirer_4444_4444 req.ssl_sni -i example.com api.example.com",
+                "acl is_tcp-requirer_4444_4444 req.ssl_sni -m end .wild.example.com",
+            ],
+            id="additional-snis",
+        ),
+        pytest.param(
             {"port_mapping": "8080-8090:9080-9090"},
             ["bind [::]:8080-8090"],
             id="port-mapping",

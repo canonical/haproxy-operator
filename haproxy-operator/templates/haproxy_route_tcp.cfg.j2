@@ -61,7 +61,9 @@ frontend haproxy_route_tcp_{{ frontend.bind_port }}
 
 {# Render SNI routing configurations for this frontend. #}
 {%for routing_configuration in frontend.backend_sni_routing_configurations %}
-    {{ routing_configuration.acl }}
+{% for acl in routing_configuration.acls %}
+    {{ acl }}
+{% endfor %}
     {{ routing_configuration.use_backend }}
 {% endfor %}
 

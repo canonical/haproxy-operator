@@ -1246,7 +1246,7 @@ def test_haproxy_route_tcp_frontend_backend_sni_routing_configurations(
 
     assert len(routing_configs) == 2
     assert (
-        routing_configs[0].acl
+        routing_configs[0].acls[0]
         == "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -i api1.example.com"
     )
     assert (
@@ -1254,7 +1254,7 @@ def test_haproxy_route_tcp_frontend_backend_sni_routing_configurations(
         == "use_backend tcp-route-requirer_4000_4000 if is_tcp-route-requirer_4000_4000"
     )
     assert (
-        routing_configs[1].acl
+        routing_configs[1].acls[0]
         == "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -i api2.example.com"
     )
     assert (
@@ -1395,6 +1395,95 @@ def test_haproxy_route_tcp_backend_wildcard_sni_property(
     assert backend_no_sni.sni_match_rule is None
 
 
+def test_haproxy_route_tcp_backend_additional_snis(
+    haproxy_route_tcp_relation_data: typing.Callable[..., HaproxyRouteTcpRequirerData],
+):
+    """
+    arrange: Create a backend with a primary SNI and additional standard/wildcard SNIs.
+    act: Check snis, standard_snis, wildcard_snis and sni_match_rules properties.
+    assert: Additional SNIs are included and split by match method.
+    """
+    backend = HAProxyRouteTcpBackend.from_haproxy_route_tcp_requirer_data(
+        haproxy_route_tcp_relation_data(
+            port=4000,
+            sni="api.example.com",
+            additional_snis=["api2.example.com", "*.wild.example.com"],
+            enforce_tls=True,
+            tls_terminate=True,
+        )
+    )
+
+    assert backend.snis == [
+        "api.example.com",
+        "api2.example.com",
+        "*.wild.example.com",
+    ]
+    assert backend.standard_snis == ["api.example.com", "api2.example.com"]
+    assert backend.wildcard_snis == [".wild.example.com"]
+    assert backend.sni_match_rules == [
+        "-i api.example.com api2.example.com",
+        "-m end .wild.example.com",
+    ]
+
+
+def test_haproxy_route_tcp_frontend_additional_snis_routing_configurations(
+    haproxy_route_tcp_relation_data: typing.Callable[..., HaproxyRouteTcpRequirerData],
+):
+    """
+    arrange: Create a frontend with a backend having additional standard and wildcard SNIs.
+    act: Check backend_sni_routing_configurations.
+    assert: The ACLs include the additional SNIs with the right match methods.
+    """
+    backend = HAProxyRouteTcpBackend.from_haproxy_route_tcp_requirer_data(
+        haproxy_route_tcp_relation_data(
+            relation_id=0,
+            port=4000,
+            sni="api.example.com",
+            additional_snis=["api2.example.com", "*.wild.example.com"],
+            enforce_tls=True,
+            tls_terminate=True,
+        )
+    )
+    frontend = HAProxyRouteTcpFrontend.from_backends_single_port([backend])
+    routing_configs = frontend.backend_sni_routing_configurations
+
+    assert len(routing_configs) == 1
+    assert routing_configs[0].acls == [
+        "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -i api.example.com api2.example.com",
+        "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -m end .wild.example.com",
+    ]
+    assert (
+        routing_configs[0].use_backend
+        == "use_backend tcp-route-requirer_4000_4000 if is_tcp-route-requirer_4000_4000"
+    )
+
+
+def test_haproxy_route_tcp_frontend_additional_snis_only(
+    haproxy_route_tcp_relation_data: typing.Callable[..., HaproxyRouteTcpRequirerData],
+):
+    """
+    arrange: Create a lone backend with only additional SNIs and no primary SNI.
+    act: Build the frontend.
+    assert: The backend is SNI-routed and is not used as the default backend.
+    """
+    backend = HAProxyRouteTcpBackend.from_haproxy_route_tcp_requirer_data(
+        haproxy_route_tcp_relation_data(
+            relation_id=0,
+            port=4000,
+            additional_snis=["api.example.com"],
+            enforce_tls=True,
+            tls_terminate=True,
+        )
+    )
+    frontend = HAProxyRouteTcpFrontend.from_backends_single_port([backend])
+
+    assert frontend.default_backend is None
+    assert frontend.is_sni_routing_enabled is True
+    assert frontend.backend_sni_routing_configurations[0].acls == [
+        "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -i api.example.com"
+    ]
+
+
 def test_haproxy_route_tcp_frontend_wildcard_sni_routing_configurations(
     haproxy_route_tcp_relation_data: typing.Callable[..., HaproxyRouteTcpRequirerData],
 ):
@@ -1417,7 +1506,7 @@ def test_haproxy_route_tcp_frontend_wildcard_sni_routing_configurations(
 
     assert len(routing_configs) == 1
     assert (
-        routing_configs[0].acl
+        routing_configs[0].acls[0]
         == "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -m end .api.example.com"
     )
     assert (
@@ -1460,11 +1549,12 @@ def test_haproxy_route_tcp_frontend_mixed_wildcard_and_standard_sni(
 
     assert len(routing_configs) == 2
     assert (
-        routing_configs[0].acl
+        routing_configs[0].acls[0]
         == "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -i api.example.com"
     )
     assert (
-        routing_configs[1].acl == "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -m end .test.com"
+        routing_configs[1].acls[0]
+        == "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -m end .test.com"
     )
 
 
@@ -1490,7 +1580,7 @@ def test_haproxy_route_tcp_frontend_wildcard_sni_without_tls_terminate(
 
     assert len(routing_configs) == 1
     assert (
-        routing_configs[0].acl
+        routing_configs[0].acls[0]
         == "acl is_tcp-route-requirer_4000_4000 req.ssl_sni -m end .example.com"
     )
 
