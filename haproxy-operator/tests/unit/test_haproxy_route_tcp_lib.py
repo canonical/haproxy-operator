@@ -273,8 +273,23 @@ def test_dump_requirer_application_data_additional_snis_with_tls_disabled():
     with pytest.raises(ValidationError):
         TcpRequirerApplicationData(
             port=8080,
-            additional_snis=["api.haproxy.internal"],
+            sni="api.haproxy.internal",
+            additional_snis=["api2.haproxy.internal"],
             enforce_tls=False,
+        )
+
+
+def test_dump_requirer_application_data_additional_snis_without_sni():
+    """
+    arrange: Create application data with additional SNIs but no primary SNI.
+    act: Validate the model.
+    assert: ValidationError is raised.
+    """
+    with pytest.raises(ValidationError):
+        TcpRequirerApplicationData(
+            port=8080,
+            additional_snis=["api.haproxy.internal"],
+            enforce_tls=True,
         )
 
 
@@ -522,6 +537,7 @@ def test_requirer_application_data_with_invalid_wildcard_additional_sni(invalid_
     with pytest.raises(ValidationError):
         TcpRequirerApplicationData(
             port=8080,
+            sni="api.haproxy.internal",
             additional_snis=[invalid_sni],
             enforce_tls=True,
         )

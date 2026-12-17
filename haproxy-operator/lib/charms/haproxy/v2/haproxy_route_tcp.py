@@ -53,6 +53,7 @@ class SomeCharm(CharmBase):
         hosts=<optional>  # List of backend server addresses. Currently only support IP addresses.
         sni=<optional>  # Server name identification. Used to route traffic to the service.
         additional_snis=<optional>  # Additional SNIs to route to the same backend.
+            # Requires sni to be set.
         check_interval=<optional>  # Interval between health checks in seconds.
         check_rise=<optional>  # Number of successful health checks
             before server is considered up.
@@ -661,7 +662,7 @@ class TcpRequirerApplicationData:
         hosts: List of backend server addresses. Currently only support IP addresses.
         sni: Server name identification. Used to route traffic to the service.
         additional_snis: Additional server name identifications used to route traffic
-            to the same backend.
+            to the same backend. Requires sni to be set.
         check: TCP health check configuration
         load_balancing: Load balancing configuration.
         rate_limit: Rate limit configuration.
@@ -705,8 +706,8 @@ class TcpRequirerApplicationData:
         Field(
             description=(
                 "Additional server name identifications used to route traffic to the same "
-                "backend. Only available if TLS is enabled. Supports wildcard domains "
-                "(e.g., *.example.com)."
+                "backend. Requires sni to be set. Only available if TLS is enabled. "
+                "Supports wildcard domains (e.g., *.example.com)."
             ),
             default_factory=list,
         )
@@ -800,6 +801,20 @@ class TcpRequirerApplicationData:
         """
         if not self.enforce_tls and (self.sni is not None or self.additional_snis):
             raise ValueError("You can't set SNI and disable TLS at the same time.")
+        return self
+
+    @model_validator(mode="after")
+    def additional_snis_require_sni(self) -> "Self":
+        """Check that additional_snis is only set when sni is set.
+
+        Raises:
+            ValueError: If additional_snis is configured without sni.
+
+        Returns:
+            The validated model.
+        """
+        if self.additional_snis and self.sni is None:
+            raise ValueError("additional_snis requires sni to be set.")
         return self
 
     @property
@@ -1223,7 +1238,7 @@ class HaproxyRouteTcpRequirer(Object):
             port_mapping: A PortMapping object specifying the frontend and backend port ranges.
             hosts: List of backend server addresses. Currently only support IP addresses.
             sni: List of URL paths to route to this service.
-            additional_snis: Additional SNIs to route to this service.
+            additional_snis: Additional SNIs to route to this service. Requires sni to be set.
             check_interval: Interval between health checks in seconds.
             check_rise: Number of successful health checks before server is considered up.
             check_fall: Number of failed health checks before server is considered down.
@@ -1357,7 +1372,7 @@ class HaproxyRouteTcpRequirer(Object):
             port_mapping: A PortMapping object specifying the frontend and backend port ranges.
             hosts: List of backend server addresses. Currently only support IP addresses.
             sni: List of URL paths to route to this service.
-            additional_snis: Additional SNIs to route to this service.
+            additional_snis: Additional SNIs to route to this service. Requires sni to be set.
             check_interval: Interval between health checks in seconds.
             check_rise: Number of successful health checks before server is considered up.
             check_fall: Number of failed health checks before server is considered down.
@@ -1465,7 +1480,7 @@ class HaproxyRouteTcpRequirer(Object):
                 "frontend_start-frontend_end:backend_start-backend_end".
             hosts: List of backend server addresses. Currently only support IP addresses.
             sni: List of URL paths to route to this service.
-            additional_snis: Additional SNIs to route to this service.
+            additional_snis: Additional SNIs to route to this service. Requires sni to be set.
             check_interval: Interval between health checks in seconds.
             check_rise: Number of successful health checks before server is considered up.
             check_fall: Number of failed health checks before server is considered down.

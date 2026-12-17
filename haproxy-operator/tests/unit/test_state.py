@@ -1331,32 +1331,6 @@ def test_haproxy_route_tcp_frontend_additional_snis_routing_configurations(
     )
 
 
-def test_haproxy_route_tcp_frontend_additional_snis_only(
-    haproxy_route_tcp_relation_data: typing.Callable[..., HaproxyRouteTcpRequirerData],
-):
-    """
-    arrange: Create a lone backend with only additional SNIs and no primary SNI.
-    act: Build the frontend.
-    assert: The backend is SNI-routed and is not used as the default backend.
-    """
-    backend = HAProxyRouteTcpBackend.from_haproxy_route_tcp_requirer_data(
-        haproxy_route_tcp_relation_data(
-            relation_id=0,
-            port=4000,
-            additional_snis=["api.example.com"],
-            enforce_tls=True,
-            tls_terminate=True,
-        )
-    )
-    frontend = HAProxyRouteTcpFrontend.from_backends_single_port([backend])
-
-    assert frontend.default_backend is None
-    assert frontend.is_sni_routing_enabled is True
-    assert frontend.backend_sni_routing_configurations[0].acls == [
-        "acl is_tcp-route-requirer_4000_4000 ssl_fc_sni -i api.example.com"
-    ]
-
-
 def test_haproxy_route_tcp_frontend_wildcard_sni_routing_configurations(
     haproxy_route_tcp_relation_data: typing.Callable[..., HaproxyRouteTcpRequirerData],
 ):
