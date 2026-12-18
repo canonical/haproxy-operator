@@ -52,6 +52,8 @@ class SomeCharm(CharmBase):
         backend_port=<optional>  # The port where the backend service is listening.
         hosts=<optional>  # List of backend server addresses. Currently only support IP addresses.
         sni=<optional>  # Server name identification. Used to route traffic to the service.
+        additional_snis=<optional>  # Additional SNIs to route to the same backend.
+            # Requires sni to be set.
         check_interval=<optional>  # Interval between health checks in seconds.
         check_rise=<optional>  # Number of successful health checks
             before server is considered up.
@@ -186,7 +188,7 @@ LIBAPI = 2
 
 # Increment this PATCH version before using `charmcraft publish-lib` or reset
 # to 0 if you are raising the major API version
-LIBPATCH = 0
+LIBPATCH = 1
 
 logger = logging.getLogger(__name__)
 HAPROXY_ROUTE_TCP_RELATION_NAME = "haproxy-route-tcp"
@@ -659,6 +661,8 @@ class TcpRequirerApplicationData:
             the same time as port or backend_port.
         hosts: List of backend server addresses. Currently only support IP addresses.
         sni: Server name identification. Used to route traffic to the service.
+        additional_snis: Additional server name identifications used to route traffic
+            to the same backend. Requires sni to be set.
         check: TCP health check configuration
         load_balancing: Load balancing configuration.
         rate_limit: Rate limit configuration.
@@ -697,6 +701,16 @@ class TcpRequirerApplicationData:
             "Only available if TLS is enabled. Supports wildcard domains (e.g., *.example.com)."
         ),
         default=None,
+    )
+    additional_snis: list[Annotated[VALIDSTR, BeforeValidator(valid_domain_with_wildcard)]] = (
+        Field(
+            description=(
+                "Additional server name identifications used to route traffic to the same "
+                "backend. Requires sni to be set. Only available if TLS is enabled. "
+                "Supports wildcard domains (e.g., *.example.com)."
+            ),
+            default_factory=list,
+        )
     )
     hosts: list[IPvAnyAddress] = Field(
         description="The list of backend server addresses. Currently only support IP addresses.",
@@ -787,6 +801,20 @@ class TcpRequirerApplicationData:
         """
         if not self.enforce_tls and self.sni is not None:
             raise ValueError("You can't set SNI and disable TLS at the same time.")
+        return self
+
+    @model_validator(mode="after")
+    def additional_snis_require_sni(self) -> "Self":
+        """Check that additional_snis is only set when sni is set.
+
+        Raises:
+            ValueError: If additional_snis is configured without sni.
+
+        Returns:
+            The validated model.
+        """
+        if self.additional_snis and self.sni is None:
+            raise ValueError("additional_snis requires sni to be set.")
         return self
 
     @property
@@ -1174,6 +1202,7 @@ class HaproxyRouteTcpRequirer(Object):
         port_mapping: Optional[PortMapping] = None,
         hosts: Optional[list[IPvAnyAddress]] = None,
         sni: Optional[str] = None,
+        additional_snis: Optional[list[str]] = None,
         check_interval: Optional[int] = None,
         check_rise: Optional[int] = None,
         check_fall: Optional[int] = None,
@@ -1209,6 +1238,7 @@ class HaproxyRouteTcpRequirer(Object):
             port_mapping: A PortMapping object specifying the frontend and backend port ranges.
             hosts: List of backend server addresses. Currently only support IP addresses.
             sni: List of URL paths to route to this service.
+            additional_snis: Additional SNIs to route to this service. Requires sni to be set.
             check_interval: Interval between health checks in seconds.
             check_rise: Number of successful health checks before server is considered up.
             check_fall: Number of failed health checks before server is considered down.
@@ -1253,6 +1283,7 @@ class HaproxyRouteTcpRequirer(Object):
             port_mapping=port_mapping_str,
             hosts=hosts,
             sni=sni,
+            additional_snis=additional_snis,
             check_interval=check_interval,
             check_rise=check_rise,
             check_fall=check_fall,
@@ -1307,6 +1338,7 @@ class HaproxyRouteTcpRequirer(Object):
         port_mapping: Optional[PortMapping] = None,
         hosts: Optional[list[IPvAnyAddress]] = None,
         sni: Optional[str] = None,
+        additional_snis: Optional[list[str]] = None,
         check_interval: Optional[int] = None,
         check_rise: Optional[int] = None,
         check_fall: Optional[int] = None,
@@ -1340,6 +1372,7 @@ class HaproxyRouteTcpRequirer(Object):
             port_mapping: A PortMapping object specifying the frontend and backend port ranges.
             hosts: List of backend server addresses. Currently only support IP addresses.
             sni: List of URL paths to route to this service.
+            additional_snis: Additional SNIs to route to this service. Requires sni to be set.
             check_interval: Interval between health checks in seconds.
             check_rise: Number of successful health checks before server is considered up.
             check_fall: Number of failed health checks before server is considered down.
@@ -1377,6 +1410,7 @@ class HaproxyRouteTcpRequirer(Object):
             port_mapping=port_mapping_str,
             hosts=hosts,
             sni=sni,
+            additional_snis=additional_snis,
             check_interval=check_interval,
             check_rise=check_rise,
             check_fall=check_fall,
@@ -1412,6 +1446,7 @@ class HaproxyRouteTcpRequirer(Object):
         port_mapping: Optional[str] = None,
         hosts: Optional[list[IPvAnyAddress]] = None,
         sni: Optional[str] = None,
+        additional_snis: Optional[list[str]] = None,
         check_interval: Optional[int] = None,
         check_rise: Optional[int] = None,
         check_fall: Optional[int] = None,
@@ -1445,6 +1480,7 @@ class HaproxyRouteTcpRequirer(Object):
                 "frontend_start-frontend_end:backend_start-backend_end".
             hosts: List of backend server addresses. Currently only support IP addresses.
             sni: List of URL paths to route to this service.
+            additional_snis: Additional SNIs to route to this service. Requires sni to be set.
             check_interval: Interval between health checks in seconds.
             check_rise: Number of successful health checks before server is considered up.
             check_fall: Number of failed health checks before server is considered down.
@@ -1481,6 +1517,8 @@ class HaproxyRouteTcpRequirer(Object):
             hosts = []
         if not ip_deny_list:
             ip_deny_list = []
+        if not additional_snis:
+            additional_snis = []
 
         application_data: dict[str, Any] = {
             "port": port,
@@ -1488,6 +1526,7 @@ class HaproxyRouteTcpRequirer(Object):
             "port_mapping": port_mapping,
             "hosts": hosts,
             "sni": sni,
+            "additional_snis": additional_snis,
             "load_balancing": self._generate_load_balancing_configuration(
                 load_balancing_algorithm, load_balancing_consistent_hashing
             ),
@@ -1802,6 +1841,20 @@ class HaproxyRouteTcpRequirer(Object):
             Self: The HaproxyRouteTcpRequirer class
         """
         self._application_data["sni"] = sni
+        return self
+
+    def configure_additional_snis(self, additional_snis: Optional[list[str]] = None) -> "Self":
+        """Set the additional SNIs routed to the same backend.
+
+        Args:
+            additional_snis: The additional SNIs to set
+
+        Returns:
+            Self: The HaproxyRouteTcpRequirer class
+        """
+        if not additional_snis:
+            additional_snis = []
+        self._application_data["additional_snis"] = additional_snis
         return self
 
     def configure_health_check(
