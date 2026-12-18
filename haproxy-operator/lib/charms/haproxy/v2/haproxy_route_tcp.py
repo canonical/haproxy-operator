@@ -791,15 +791,15 @@ class TcpRequirerApplicationData:
 
     @model_validator(mode="after")
     def sni_set_when_not_enforcing_tls(self) -> "Self":
-        """Check if sni or additional_snis is configured but TLS is disabled.
+        """Check if sni is configured but TLS is disabled.
 
         Raises:
-            ValueError: If sni or additional_snis is configured and TLS is disabled.
+            ValueError: If sni is configured and TLS is disabled.
 
         Returns:
             The validated model.
         """
-        if not self.enforce_tls and (self.sni is not None or self.additional_snis):
+        if not self.enforce_tls and self.sni is not None:
             raise ValueError("You can't set SNI and disable TLS at the same time.")
         return self
 
