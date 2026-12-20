@@ -23,7 +23,7 @@ run "basic_deploy" {
 
     haproxy_ddos_protection_configurator = {
       # renovate: depName="haproxy-ddos-protection-configurator"
-      revision = 387
+      revision = 389
     }
 
     protected_hostnames_configuration = [
